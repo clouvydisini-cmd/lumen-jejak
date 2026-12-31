@@ -1,33 +1,40 @@
 //! Input sentuh dan keyboard/mouse.
-//! Sentuh: setengah kiri layar = joystick gerak, setengah kanan = geser untuk melihat.
-//! Desktop: WASD + mouse (klik untuk mengunci kursor), Esc untuk jeda.
+//! Sentuh: setengah kiri layar = joystick gerak (selalu terlihat), setengah kanan = geser untuk melihat.
+//! Arah joystick sudah benar: dorong ke atas = maju.
+//! Desktop: WASD + mouse (klik untuk mengunci kursor), E pakai, F serang, Spasi lompat, I tas, Esc jeda.
 
 use macroquad::prelude::*;
 
-pub const TOUCH_LOOK: f32 = 0.0042;
+pub const TOUCH_LOOK: f32 = 0.0046;
 pub const MOUSE_LOOK: f32 = 0.0026;
+pub const JOY_MAX: f32 = 64.0;
 
 pub struct InputState {
     joy_id: Option<u64>,
     joy_origin: Vec2,
-    joy_pos: Vec2,
-    joy_vec: Vec2,
+    joy_drag: Vec2,
     look_id: Option<u64>,
     look_last: Vec2,
     captured: bool,
 }
 
 pub struct Frame {
+    /// Gerak: x = kanan, y = maju (positif = maju).
     pub mv: Vec2,
     pub look: Vec2,
     pub run: bool,
     pub taps: Vec<Vec2>,
     pub interact: bool,
+    pub attack: bool,
+    pub jump: bool,
+    pub bag: bool,
     pub back: bool,
     pub joy_active: bool,
     pub joy_origin: Vec2,
+    /// Posisi knob joystick di layar.
     pub joy_pos: Vec2,
-    pub joy_vec: Vec2,
+    /// Tarikan joystick dalam koordinat layar (x kanan, y bawah), panjang 0..1.
+    pub joy_drag: Vec2,
 }
 
 impl Default for InputState {
@@ -38,7 +45,7 @@ impl Default for InputState {
 
 impl InputState {
     pub fn new() -> Self {
-        Self { joy_id: None, joy_origin: Vec2::ZERO, joy_pos: Vec2::ZERO, joy_vec: Vec2::ZERO, look_id: None, look_last: Vec2::ZERO, captured: false }
+        Self { joy_id: None, joy_origin: Vec2::ZERO, joy_drag: Vec2::ZERO, look_id: None, look_last: Vec2::ZERO, captured: false }
     }
 
     /// Kunci/lepas kursor mouse (desktop saja).
@@ -54,18 +61,21 @@ impl InputState {
     }
 
     pub fn collect(&mut self, playing: bool) -> Frame {
-        let (sw, sh) = (screen_width(), screen_height());
+        let (sw, _sh) = (screen_width(), screen_height());
         let mut f = Frame {
             mv: Vec2::ZERO,
             look: Vec2::ZERO,
             run: false,
             taps: Vec::new(),
             interact: false,
+            attack: false,
+            jump: false,
+            bag: false,
             back: false,
             joy_active: false,
             joy_origin: Vec2::ZERO,
             joy_pos: Vec2::ZERO,
-            joy_vec: Vec2::ZERO,
+            joy_drag: Vec2::ZERO,
         };
 
         // Keyboard.
@@ -85,7 +95,10 @@ impl InputState {
         }
         f.mv = Vec2::new(kx, ky);
         f.run = is_key_down(KeyCode::LeftShift) || is_key_down(KeyCode::RightShift);
-        f.interact = is_key_pressed(KeyCode::E) || is_key_pressed(KeyCode::Space) || is_key_pressed(KeyCode::Enter);
+        f.interact = is_key_pressed(KeyCode::E) || is_key_pressed(KeyCode::Enter);
+        f.attack = is_key_pressed(KeyCode::F);
+        f.jump = is_key_pressed(KeyCode::Space);
+        f.bag = is_key_pressed(KeyCode::I) || is_key_pressed(KeyCode::Tab);
         f.back = is_key_pressed(KeyCode::Escape) || is_key_pressed(KeyCode::Back);
 
         // Sentuh.
@@ -95,6 +108,7 @@ impl InputState {
                     if playing && t.position.x < sw * 0.5 && self.joy_id.is_none() {
                         self.joy_id = Some(t.id);
                         self.joy_origin = t.position;
+                        self.joy_drag = Vec2::ZERO;
                     } else if playing && self.look_id.is_none() {
                         self.look_id = Some(t.id);
                         self.look_last = t.position;
@@ -104,13 +118,11 @@ impl InputState {
                 TouchPhase::Moved | TouchPhase::Stationary => {
                     if self.joy_id == Some(t.id) {
                         let d = t.position - self.joy_origin;
-                        let max = 62.0;
                         let l = d.length();
-                        self.joy_pos = t.position;
-                        let clamped = if l > max { d / l * max } else { d };
-                        self.joy_vec = clamped / max;
+                        let clamped = if l > JOY_MAX { d / l * JOY_MAX } else { d };
+                        self.joy_drag = clamped / JOY_MAX;
                         // Origin ikut bergeser bila jari jauh, seperti joystick melayang.
-                        if l > max * 1.6 {
+                        if l > JOY_MAX * 1.7 {
                             self.joy_origin = t.position - clamped;
                         }
                     } else if self.look_id == Some(t.id) {
@@ -124,7 +136,7 @@ impl InputState {
                 TouchPhase::Ended | TouchPhase::Cancelled => {
                     if self.joy_id == Some(t.id) {
                         self.joy_id = None;
-                        self.joy_vec = Vec2::ZERO;
+                        self.joy_drag = Vec2::ZERO;
                     }
                     if self.look_id == Some(t.id) {
                         self.look_id = None;
@@ -132,31 +144,35 @@ impl InputState {
                 }
             }
         }
-        if let Some(id) = self.joy_id {
-            // Jaga joystick tetap terlihat walau jari diam.
-            let _ = id;
+        if self.joy_id.is_some() {
             f.joy_active = true;
             f.joy_origin = self.joy_origin;
-            let pos = self.joy_origin + self.joy_vec * 62.0;
-            f.joy_pos = pos;
-            f.joy_vec = self.joy_vec;
+            f.joy_drag = self.joy_drag;
+            f.joy_pos = self.joy_origin + self.joy_drag * JOY_MAX;
         }
-        if self.joy_vec.length() > 0.08 {
-            f.mv += self.joy_vec;
-            f.run = f.run || self.joy_vec.length() > 0.92;
+        let drag_len = f.joy_drag.length();
+        if drag_len > 0.12 {
+            // Layar: y ke bawah. Maju = y negatif di layar.
+            f.mv += Vec2::new(f.joy_drag.x, -f.joy_drag.y);
+            if drag_len > 0.92 {
+                f.run = true;
+            }
         }
 
         // Mouse.
         let mp = Vec2::from(mouse_position());
+        let locked = playing && self.captured;
         if is_mouse_button_pressed(MouseButton::Left) {
-            f.taps.push(mp);
-        }
-        if playing && !cfg!(target_os = "android") {
-            if self.captured {
-                let d = Vec2::from(mouse_delta_position()) * Vec2::new(sw, sh);
-                f.look.x += d.x * MOUSE_LOOK;
-                f.look.y -= d.y * MOUSE_LOOK;
+            if locked {
+                f.attack = true;
+            } else {
+                f.taps.push(mp);
             }
+        }
+        if locked && !cfg!(target_os = "android") {
+            let d = Vec2::from(mouse_delta_position());
+            f.look.x += d.x * MOUSE_LOOK;
+            f.look.y -= d.y * MOUSE_LOOK;
         }
         f
     }

@@ -1,103 +1,106 @@
-# Lumen: Jejak Terakhir
+# Lumen: Benih Fajar
 
-Game cerita 3D orang pertama untuk Android, ditulis dengan Rust. Kota Lumen sudah padam empat puluh hari. Kamu Penjaga terakhir yang bangun di gerbang kota. Ikuti suara LUMEN, kumpulkan empat percikan kenangan di gerbang, lorong, taman bintang, dan menara, lalu nyalakan menara itu kembali. Satu perjalanan sekitar 10 menit.
+RPG survival-fantasy 3D orang pertama untuk Android. Dunia terbuka tanpa batas yang
+dibangkitkan dari seed (mirip Minecraft), cerita inti singkat yang bebas diikuti atau
+diabaikan, plus co-op listen server ala mabar Bedrock.
 
-[![Build Android APK](https://github.com/clouvydisini-cmd/lumen-jejak/actions/workflows/android.yml/badge.svg)](https://github.com/clouvydisini-cmd/lumen-jejak/actions/workflows/android.yml)
-[**Unduh APK terbaru**](https://github.com/clouvydisini-cmd/lumen-jejak/releases/latest/download/LumenJejak.apk)
+Dibuat dengan Rust + macroquad. Tanpa tekstur atau model jadi: semua mesh, langit,
+bayangan, dan cahaya dibangkitkan dari kode.
 
-## Cara main
+## Cerita inti (singkat, tidak memaksa)
 
-- Kamu melihat dari mata orang pertama. Jelajahi empat zona: **GERBANG**, **LORONG CAHAYA**, **TAMAN BINTANG**, dan **MENARA**.
-- Setiap percikan yang diambil membuka satu gerbang dan menampilkan satu kenangan penduduk kota.
-- Setelah empat percikan terkumpul, nyalakan menara di ujung taman. Cerita berakhir dengan sinematik dan epilog.
-- Tujuan saat ini selalu tampil di kiri atas layar. Subtitle muncul di bawah; ketuk layar atau tekan `E` untuk melewatinya.
+1. **Mulai** - kau bangun di altar tua. Lumen meminta tiga Serpihan Fajar.
+2. **Bebas** - jelajah, berburu, panen, kerajinan, bangun api unggun, cari serpihan
+   sesuai urutan yang kau mau.
+3. **Akhir** - bawa tiga serpihan ke Menara Fajar, nyalakan, lihat fajar terbit,
+   lalu tetap bebas menjelajah setelah tamat.
 
-## Kontrol
+Tidak ada yang memaksa. Kau boleh keluar dari alur dan hidup di hutan selamanya.
 
-**Android**
+## Dunia dari seed
 
-- Setengah kiri layar: joystick gerak (muncul di tempat kamu menyentuh). Dorong penuh untuk berlari.
-- Setengah kanan layar: geser untuk melihat sekeliling.
-- Tombol belah ketupat di kanan bawah: ambil percikan atau nyalakan menara saat muncul.
-- Tombol `II` di kanan atas: jeda.
+- Seed sama = dunia sama (tinggi tanah, danau, hutan, lokasi serpihan, menara).
+- Seed berbeda bisa memberi **suasana dunia** lain: Fajar Terbenam, Kabut Biru,
+  Malam Bintang, atau Tanah Embun. Palet langit, cuaca, warna tanah, kepadatan hutan,
+  dan bentuk perbukitan ikut berubah.
+- Ada 3 **varian cerita** (nama serpihan dan dialog berbeda, alur tetap sama).
 
-**Desktop (untuk uji coba)**
+## Survival dan RPG
 
-- `W A S D` atau panah: gerak. `Shift`: lari.
-- Mouse: lihat sekeliling (kursor terkunci saat bermain).
-- `E`, `Space`, atau `Enter`: ambil, lanjut, lewati subtitle.
-- `Esc`: jeda.
+- Nyawa, kenyang, stamina, level, dan XP.
+- Kumpulkan kayu, serat, batu, beri, kristal dengan memakai benda di dunia.
+- Kerajinan: Obor, Bilah Fajar (senjata lebih kuat), Ramuan, Daging Bakar, Api Unggun
+  (titik pulih dan titik bangkit).
+- Makhluk: Rusa Fajar (jinak, berburu untuk daging) dan Bayang Kelaparan (menyerang
+  saat malam, terbakar saat siang, menjatuhkan kristal).
+- Siklus siang-malam 5 menit, kabut, hujan tipis, kunang-kunang, awan, bintang.
 
 ## Tampilan
 
-- Dunia 3D prosedural: lantai kotak-kotak, dinding dan pilar dengan garis neon, gerbang berpalang cahaya, lorong beratap dengan berkas cahaya, taman dengan kolam bintang dan kristal mengapung, serta menara dengan cincin berputar.
-- Langit malam bergradasi dengan bintang berkelip dan planet bercincin; siluet kota dengan jendela menyala di kejauhan.
-- Pendar lampu, hujan, debu cahaya, kabut, dan vignette. Semua digambar dengan Rust tanpa berkas model atau tekstur.
-- Cerita disampaikan lewat subtitle bergaya terminal dan panel kenangan.
+Langit bergradasi dinamis, matahari/bulan, awan, siluet gunung, air transparan,
+kristal bercahaya, api berkedip, pendar lampu 2D yang diproyeksikan, kabut jarak,
+dan bayangan tanah yang mengarah menjauhi matahari. Cahaya siang/senja/malam
+dipanggang ke mesh tiap chunk (low-poly, tanpa tekstur) supaya tetap ringan di HP.
 
-## Struktur proyek
+## Kontrol
 
-| Berkas | Isi |
-| --- | --- |
-| `src/story.rs` | Naskah cerita: intro, kenangan, baris per zona, epilog. |
-| `src/world.rs` | Peta zona, tabrakan kotak, gerbang, fokus interaksi, kemajuan cerita. |
-| `src/mesh.rs` | Pembuat mesh 3D prosedural dan cahaya lampu yang dipanggang ke vertex. |
-| `src/build.rs` | Membangun seluruh dunia: lantai, dinding, neon, lampu, kolam, siluet kota. |
-| `src/render.rs` | Kamera 3D, gambar dunia, gerbang, percikan, menara, dan pendar lampu. |
-| `src/fx.rs` | Langit, bintang, planet, hujan, debu, kabut, dan vignette. |
-| `src/gl_raw.rs` | Membersihkan depth buffer lewat GL sebelum menggambar 3D. |
-| `src/player.rs` | Gerak orang pertama, lihat, ayunan kepala, tabrakan. |
-| `src/input.rs` | Joystick sentuh, geser untuk lihat, keyboard dan mouse. |
-| `src/ui.rs` | Font, tombol, HUD, subtitle, panel kenangan, jeda, epilog. |
-| `src/app.rs` | Alur layar: judul, jelajah, kenangan, jeda, sinematik akhir. |
-| `scripts/prepare-assets.py` | Mengunduh font Rajdhani (OFL 1.1) dan membuat ikon launcher secara prosedural. |
+- **Android**: joystick kiri bawah (selalu terlihat; dorong penuh = lari), geser
+  setengah kanan untuk melihat, tombol kanan bawah: PAKAI, SERANG, LOMPAT, TAS,
+  MAKAN, dan jeda kanan atas.
+- **Desktop**: WASD/panah, Shift lari, mouse lihat, E pakai, F serang, Spasi lompat,
+  I/Tab tas, Esc jeda.
+
+## Login (Supabase)
+
+- Masuk/daftar dengan username + password. Username dipetakan ke `username@lumen.game`
+  di Supabase Auth; simpanan awan (posisi, tas, cerita) di tabel `saves`.
+- Tanpa konfigurasi Supabase, game tetap jalan dengan **mode lokal** (akun sementara
+  tanpa simpanan awan).
+- Langkah aktifkan:
+  1. Buat proyek di supabase.com, jalankan `supabase/schema.sql` di SQL Editor.
+  2. Authentication -> Providers -> Email: matikan "Confirm email".
+  3. Ambil Project URL dan anon key (Settings -> API).
+  4. Di GitHub repo ini: Settings -> Secrets and variables -> Actions -> **Variables**:
+     `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `LUMEN_RELAY_URL` (opsional).
+  5. Jalankan ulang workflow. Nilai itu ditanam saat build APK.
+
+## Co-op (listen server)
+
+- Satu pemain menekan **HOST CO-OP (ROOM)**. HP host menjadi server; dunia berjalan
+  di sana. Kode room 4 huruf tampil di menu dan HUD.
+- **Satu Wi-Fi**: teman pilih **GABUNG ROOM TEMAN**, room muncul otomatis (UDP
+  broadcast port 45455), atau isi IP:PORT host (port 45454).
+- **Lintas internet**: host tautan relay kecil di `relay/server.js` ke Replit
+  (Node.js, tanpa dependensi). Isi URL publiknya ke `LUMEN_RELAY_URL` saat build.
+  Replit hanya meneruskan pesan; ia bukan server game. Supabase tetap untuk akun.
+- Pemain lain tampil sebagai pengembara dengan nama dan lampion. Posisi, arah, dan
+  waktu dunia disinkronkan. Properti yang dipanen dan makhluk dihitung lokal di
+  tiap HP (belum disinkronkan), jadi anggap sebagai co-op santai.
 
 ## Build
 
-### Otomatis lewat GitHub Actions
+CI (`.github/workflows/android.yml`) membangun APK di GitHub Actions setiap push ke
+`main` dan menerbitkannya di rilis `apk-latest`: unduh `LumenBenihFajar.apk`
+(Android 8.0+, arm64-v8a dan x86_64).
 
-Workflow [`.github/workflows/android.yml`](.github/workflows/android.yml) berjalan setiap push ke `main` atau lewat `workflow_dispatch`. Workflow ini:
+Lokal (Linux dengan NDK r28 + cargo-quad-apk):
 
-1. Menyiapkan aset lewat `scripts/prepare-assets.py` (unduh font Rajdhani, buat ikon launcher).
-2. Menjalankan 10 unit test (`cargo test --lib`): zona, tabrakan, gerbang, fokus, kemajuan cerita, naskah, dan mesh.
-3. Membangun APK release dengan `cargo-quad-apk`.
-4. Memeriksa tanda tangan, `zipalign` 16 KiB, nama paket, label, activity, dan kedua ABI (`arm64-v8a`, `x86_64`).
-5. Mengunggah APK sebagai artifact `LumenJejak-APK`.
-6. Memperbarui rilis `apk-latest` agar APK bisa diunduh langsung dari HP.
-
-APK memakai debug keystore dari `cargo-quad-apk`. Untuk rilis Play Store, siapkan keystore sendiri.
-
-### Lokal (desktop)
-
-Font dan ikon launcher bersifat biner, jadi tidak disimpan di repo. Siapkan sekali dengan:
-
-```sh
-python3 scripts/prepare-assets.py   # butuh Pillow untuk membuat ikon
-cargo run                           # main di desktop untuk uji cepat
-cargo test --lib                    # 10 tes logika dunia, cerita, dan mesh
-```
-
-### Lokal (Android)
-
-Kebutuhan:
-
-- Rust 1.95.0 (dipilih otomatis oleh `rust-toolchain.toml`) dengan target `aarch64-linux-android` dan `x86_64-linux-android`.
-- Android SDK 35 dengan build-tools 35.0.0, NDK `28.2.13676358`, dan JDK 17.
-- `cargo-quad-apk` dari fork yang cocok dengan Rust 1.95:
-
-```sh
-rustup target add aarch64-linux-android x86_64-linux-android
-cargo +1.95.0 install --git https://github.com/hoklims/cargo-quad-apk \
-  --rev bdb61325ce1aecf09ed8969690f53c86c846c118 --locked cargo-quad-apk
-
-export ANDROID_HOME=/path/ke/android-sdk
-export NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+```bash
+python3 scripts/prepare-assets.py     # unduh font + ikon (butuh Pillow)
+export SUPABASE_URL=... SUPABASE_ANON_KEY=... LUMEN_RELAY_URL=...   # opsional
+cargo test --lib
 cargo quad-apk build --release
-# hasil: target/android-artifacts/release/apk/*.apk
 ```
 
-## Teknologi
+Desktop untuk mencoba cepat: `cargo run --release` (butuh X11/OpenGL).
 
-- [macroquad](https://github.com/not-fl3/macroquad) 0.4.16 untuk jendela, input, gambar 2D/3D, dan teks.
-- Dunia 3D dibuat dari segitiga berwarna: tidak ada berkas model, tekstur, atau engine eksternal.
-- APK tidak meminta izin apa pun. Tidak perlu internet, akun, atau server.
+## Struktur
+
+- `src/noise.rs`, `src/world.rs` - derau, tinggi tanah, bioma, suasana, properti chunk, situs cerita.
+- `src/items.rs`, `src/story.rs` - item, resep, statistik survival, naskah cerita.
+- `src/auth.rs`, `src/relay.rs`, `src/net.rs` - Supabase REST, relay HTTP, protokol UDP/relay.
+- `src/mesh.rs` + `src/mesh/` - builder ber-cahaya terpanggang, terrain, properti, bangunan, aktor.
+- `src/render.rs`, `src/fx.rs`, `src/player.rs`, `src/input.rs` - kamera, langit, efek, pemain, input.
+- `src/ui.rs` + `src/ui/` - login, menu, gabung room, HUD, joystick, tas, dialog, epilog.
+- `src/app.rs` + `src/app/` - state game, alur layar, gameplay, jaringan, gambar.
+- `relay/server.js` - relay Node.js untuk Replit. `supabase/schema.sql` - tabel simpanan.

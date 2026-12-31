@@ -1,5 +1,4 @@
 mod app;
-mod build;
 mod fx;
 mod gl_raw;
 mod input;
@@ -9,11 +8,12 @@ mod render;
 mod ui;
 
 use macroquad::prelude::*;
-pub use lumen_jejak::{story, world};
+
+pub use lumen_jejak::{auth, items, net, noise, relay, story, world};
 
 fn window_conf() -> Conf {
     Conf {
-        window_title: "Lumen: Jejak Terakhir".to_owned(),
+        window_title: "Lumen: Benih Fajar".to_owned(),
         window_width: 1280,
         window_height: 720,
         high_dpi: true,

@@ -1,114 +1,99 @@
-//! Naskah cerita Lumen: Jejak Terakhir.
+//! Cerita inti Lumen: Benih Fajar. Tiga varian rasa, alur sama:
+//! bangun di altar -> kumpulkan 3 serpihan -> nyalakan Menara Fajar.
+//! Semua opsional; pemain bebas menjelajah, berburu, atau membangun.
 
-/// Satu baris narasi: pembicara, isi, lama tampil (detik).
-#[derive(Clone, Copy)]
-pub struct Line {
-    pub speaker: &'static str,
-    pub text: &'static str,
-    pub secs: f32,
+pub struct Story {
+    pub intro: [&'static str; 4],
+    pub shard_names: [&'static str; 3],
+    pub shard_lines: [[&'static str; 2]; 3],
+    pub spire_locked: &'static str,
+    pub ending: [&'static str; 4],
+    pub free_line: &'static str,
 }
 
-const fn l(speaker: &'static str, text: &'static str, secs: f32) -> Line {
-    Line { speaker, text, secs }
+const VARIANTS: [Story; 3] = [
+    Story {
+        intro: [
+            "Kau terbangun di altar tua. Langit gelap, fajar belum terbit sejak lama.",
+            "Suara pelan memanggil dari cahaya di dadamu: \"Penjaga... aku Lumen.\"",
+            "\"Benih Fajar pecah. Tiga serpihannya jatuh di tanah ini.\"",
+            "\"Kumpulkan mereka, lalu nyalakan Menara Fajar. Atau jelajahi saja dulu. Aku menunggu.\"",
+        ],
+        shard_names: ["EMBUN", "BARA", "KILAT"],
+        shard_lines: [
+            ["Serpihan Embun berdenyut di tanganmu. Kabut tipis terangkat dari lembah.", "Lumen berkata: \"Dua lagi, Penjaga.\""],
+            ["Serpihan Bara hangat seperti bara pagi. Rerumputan berdesir ikut bernyanyi.", "Lumen berkata: \"Satu lagi. Menara sudah dekat.\""],
+            ["Serpihan Kilat bergetar, dan langit seakan menahan napas.", "Lumen berkata: \"Bawalah ketiganya ke Menara Fajar.\""],
+        ],
+        spire_locked: "Menara Fajar menanti tiga serpihan.",
+        ending: [
+            "Tiga serpihan menyatu di puncak menara.",
+            "Cahaya merambat ke seluruh lembah, sungai, dan puncak gunung.",
+            "Fajar pertama setelah empat puluh malam akhirnya terbit.",
+            "Lumen berbisik: \"Terima kasih, Penjaga. Dunia ini sekarang milikmu.\"",
+        ],
+        free_line: "Fajar telah kembali. Duniamu bebas dijelajahi.",
+    },
+    Story {
+        intro: [
+            "Kabut tebal menyibak saat kau membuka mata. Altar batu masih hangat.",
+            "\"Anak kabut...\" suara itu lembut. \"Aku Lumen, sisa cahaya terakhir.\"",
+            "Benih Fajar terbelah tiga. Serpihannya tersebar di lembah ini.",
+            "Temukan ketiganya dan nyalakan Menara Fajar. Selebihnya, terserah padamu.",
+        ],
+        shard_names: ["GETAR", "NYALA", "GEMA"],
+        shard_lines: [
+            ["Serpihan Getar berdesir di telapak tanganmu. Kabut menipis sedikit.", "Lumen berkata: \"Dua serpihan lagi.\""],
+            ["Serpihan Nyala menerangi wajahmu yang basah embun.", "Lumen berkata: \"Satu lagi, lalu menara menanti.\""],
+            ["Serpihan Gema memantulkan bunyi hutan seolah memanggilmu pulang.", "Lumen berkata: \"Bawa semuanya ke Menara Fajar.\""],
+        ],
+        spire_locked: "Menara Fajar menanti tiga serpihan.",
+        ending: [
+            "Tiga serpihan masuk ke jantung menara.",
+            "Kabut bergulung pergi, memperlihatkan dunia yang lama tersembunyi.",
+            "Fajar menembusnya dengan sinar keemasan.",
+            "\"Kau membebaskan lembah ini,\" kata Lumen. \"Pergilah sejauh yang kau mau.\"",
+        ],
+        free_line: "Fajar telah kembali. Duniamu bebas dijelajahi.",
+    },
+    Story {
+        intro: [
+            "Bintang-bintang redup di atas altar tempat kau terbaring.",
+            "\"Pengembara terakhir,\" panggil suara dari cahaya kecil di tanganmu. \"Aku Lumen.\"",
+            "Benih Fajar pecah dan serpihannya jatuh ke tiga penjuru tanah ini.",
+            "Kumpulkan tiga serpihan, nyalakan Menara Fajar. Atau cari jalurmu sendiri.",
+        ],
+        shard_names: ["TUNAS", "PIJAR", "LENTERA"],
+        shard_lines: [
+            ["Serpihan Tunas tumbuh hangat di genggamanmu. Bintang di utara menyala terang.", "Lumen berkata: \"Dua lagi, pengembara.\""],
+            ["Serpihan Pijar berpendar seperti kunang-kunang yang tertidur.", "Lumen berkata: \"Satu lagi. Menara tidak jauh.\""],
+            ["Serpihan Lentera menyala mantap, menerangi jalan pulang.", "Lumen berkata: \"Bawalah ke Menara Fajar.\""],
+        ],
+        spire_locked: "Menara Fajar menanti tiga serpihan.",
+        ending: [
+            "Tiga serpihan menyala di puncak menara, satu per satu.",
+            "Langit malam terbelah oleh garis cahaya pertama.",
+            "Bintang-bintang meredup, memberi ruang bagi matahari.",
+            "\"Malam ini berakhir,\" kata Lumen. \"Jelajahi dunia yang kau bangunkan.\"",
+        ],
+        free_line: "Fajar telah kembali. Duniamu bebas dijelajahi.",
+    },
+];
+
+pub fn story(variant: usize) -> &'static Story {
+    &VARIANTS[variant % VARIANTS.len()]
 }
 
-/// Kenangan yang tersimpan di setiap percikan.
-#[derive(Clone, Copy)]
-pub struct Memory {
-    pub title: &'static str,
-    pub speaker: &'static str,
-    pub lines: [&'static str; 3],
-}
-
-pub const MEMORIES: [Memory; 4] = [
-    Memory {
-        title: "LAMPU KECIL",
-        speaker: "IBU",
-        lines: [
-            "Malam itu listrik padam lagi. Anakku menangis, katanya gelap itu menakutkan.",
-            "Aku menyalakan lampu jalan di depan rumah dengan lilin terakhir yang tersisa.",
-            "Cahaya kecil itu cukup. Ia tidur, dan aku tahu besok ia akan baik-baik saja.",
-        ],
-    },
-    Memory {
-        title: "PENJAGA TERAKHIR",
-        speaker: "PENJAGA LAMA",
-        lines: [
-            "Empat puluh hari aku menjaga menara ini sendirian.",
-            "Orang-orang pergi ke selatan. Aku bilang aku menyusul. Aku bohong.",
-            "Selama masih ada satu orang yang butuh cahaya, penjaga tidak boleh ikut padam.",
-        ],
-    },
-    Memory {
-        title: "BINTANG KERTAS",
-        speaker: "LUMEN",
-        lines: [
-            "Ada anak yang dulu datang ke taman ini setiap malam.",
-            "Ia menggantung bintang-bintang kertas di dahan, supaya langit tidak terasa kosong.",
-            "Kau tahu anak itu, kan? Ia tidak pernah berhenti percaya kau akan bangun.",
-        ],
-    },
-    Memory {
-        title: "YANG MENYALAKAN",
-        speaker: "KOTA",
-        lines: [
-            "Cahaya bukan tentang lampu.",
-            "Cahaya adalah siapa yang mau menyalakannya, bahkan saat tidak ada yang melihat.",
-            "Aku menunggumu empat puluh hari, Penjaga. Sekarang nyalakan aku sekali lagi.",
-        ],
-    },
-];
-
-pub const INTRO: [Line; 3] = [
-    l("LUMEN", "Kota Lumen padam empat puluh hari lalu. Tidak ada yang tersisa kecuali aku.", 4.0),
-    l("LUMEN", "Kau Penjaga terakhir. Hanya kau yang bisa menyalakanku lagi.", 3.6),
-    l("LUMEN", "Empat percikan kenangan tersebar di kota. Kumpulkan, lalu datang ke menara.", 4.2),
-];
-
-/// Baris saat pertama kali masuk ke zona 1..3 (zona 0 = Gerbang, sudah ada di intro).
-pub const ZONE_LINES: [Option<Line>; 4] = [
-    None,
-    Some(l("LUMEN", "Lorong Cahaya. Penjaga lama berjalan di sini setiap malam, sendirian.", 3.6)),
-    Some(l("LUMEN", "Taman Bintang. Dulu tempat ini paling ramai saat gelap tiba.", 3.4)),
-    Some(l("LUMEN", "Menara. Aku bisa mendengar langkahmu dari sini.", 3.0)),
-];
-
-/// Baris setelah percikan ke-0..3 diambil.
-pub const AFTER_PICKUP: [Line; 4] = [
-    l("LUMEN", "Kenangan seorang ibu. Kau pasti masih ingat lampu kecil itu.", 3.4),
-    l("LUMEN", "Penjaga lama tidak pernah pergi. Ia hanya berhenti menyalakan.", 3.4),
-    l("LUMEN", "Bintang kertas itu masih ada di sini. Menunggumu bangun.", 3.4),
-    l("LUMEN", "Sekarang kau tahu. Nyalakan aku, Penjaga.", 3.2),
-];
-
-pub const ENDING: [&str; 4] = [
-    "Menara menyala. Satu per satu, jendela kota kembali berkedip.",
-    "Suara itu tidak lagi memanggil. Ia sudah pulang.",
-    "Kau menutup pintu menara. Untuk pertama kalinya, kota tidak terasa gelap.",
-    "LUMEN - Jejak Terakhir",
-];
-
-/// Tujuan singkat di HUD berdasarkan jumlah percikan.
-pub fn objective(count: usize, beacon_on: bool) -> &'static str {
-    if beacon_on {
-        return "Menara menyala";
+/// Teks tujuan yang tampil di HUD.
+pub fn objective(shards: usize, finished: bool) -> String {
+    if finished {
+        return "Fajar telah kembali - jelajahi duniamu dengan bebas.".to_owned();
     }
-    match count {
-        0 => "Cari percikan di Gerbang",
-        1 => "Gerbang terbuka. Cari percikan di Lorong",
-        2 => "Cari percikan di Taman Bintang",
-        3 => "Cari percikan terakhir di Menara",
-        _ => "Nyalakan Menara",
-    }
-}
-
-/// Nama percikan untuk prompt.
-pub fn shard_name(i: usize) -> &'static str {
-    match i {
-        0 => "PERCIKAN PERTAMA",
-        1 => "PERCIKAN KEDUA",
-        2 => "PERCIKAN KETIGA",
-        _ => "PERCIKAN KEEMPAT",
+    match shards {
+        0 => "Cari 3 Serpihan Fajar. Ikuti tanda di kompas.".to_owned(),
+        1 => "1 dari 3 serpihan ditemukan. Cari dua lagi.".to_owned(),
+        2 => "2 dari 3 serpihan ditemukan. Satu lagi.".to_owned(),
+        _ => "Bawa tiga serpihan ke Menara Fajar.".to_owned(),
     }
 }
 
@@ -117,29 +102,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn objective_follows_progress() {
-        assert!(objective(0, false).contains("Gerbang"));
-        assert!(objective(1, false).contains("Lorong"));
-        assert!(objective(2, false).contains("Taman"));
-        assert!(objective(3, false).contains("terakhir"));
-        assert!(objective(4, false).contains("Nyalakan"));
-        assert_eq!(objective(4, true), "Menara menyala");
-    }
-
-    #[test]
-    fn all_story_text_is_filled() {
-        for k in &MEMORIES {
-            assert!(!k.title.is_empty());
-            for line in k.lines {
-                assert!(line.len() > 10 && line.len() < 120, "baris terlalu panjang: {line}");
-            }
-        }
-        for line in INTRO.iter().chain(AFTER_PICKUP.iter()).chain(ZONE_LINES.iter().flatten()) {
-            assert!(line.secs > 1.0);
-            assert!(line.text.len() < 120);
-        }
-        for line in ENDING {
-            assert!(!line.is_empty());
+    fn all_variants_have_full_arc() {
+        for v in 0..3 {
+            let s = story(v);
+            assert_eq!(s.intro.len(), 4);
+            assert_eq!(s.ending.len(), 4);
+            assert_eq!(s.shard_names.len(), 3);
+            assert!(!objective(0, false).is_empty());
+            assert!(objective(4, true).contains("bebas"));
         }
     }
 }

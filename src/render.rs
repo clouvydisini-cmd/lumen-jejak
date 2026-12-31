@@ -1,14 +1,10 @@
-//! Menggambar dunia 3D: mesh statis, gerbang, percikan, menara, dan pendar lampu.
+//! Kamera, pencahayaan waktu, penggambaran mesh 3D, dan pendar lampu 2D.
 
-use crate::build::Scene;
 use crate::fx;
-use crate::mesh::{crystal_at, gate_mesh, hot, ring_mesh, Builder};
-use crate::world::{self, Aabb2, Progress};
+use crate::mesh::{Env, PtLight};
+use crate::world::World;
 use macroquad::prelude::*;
-
-#[path = "render/glow.rs"]
-mod glow;
-use glow::*;
+use std::f32::consts::TAU;
 
 pub struct View {
     pub pos: Vec3,
@@ -25,8 +21,8 @@ impl View {
             target: eye + fwd,
             up: vec3(0.0, 1.0, 0.0),
             fovy: fov_deg.to_radians(),
-            z_near: 0.06,
-            z_far: 280.0,
+            z_near: 0.08,
+            z_far: 220.0,
             aspect: None,
             projection: Projection::Perspective,
             render_target: None,
@@ -39,7 +35,7 @@ impl View {
     pub fn project(&self, p: Vec3, w: f32, h: f32) -> Option<(f32, f32, f32)> {
         let rel = p - self.pos;
         let d = rel.dot(self.fwd);
-        if d <= 0.08 {
+        if d <= 0.12 {
             return None;
         }
         let right = self.fwd.cross(vec3(0.0, 1.0, 0.0));
@@ -50,107 +46,101 @@ impl View {
     }
 }
 
-pub const GATE_COLORS: [Color; 3] = [
-    Color::new(0.30, 0.92, 1.00, 1.0),
-    Color::new(1.00, 0.34, 0.70, 1.0),
-    Color::new(0.68, 0.48, 1.00, 1.0),
-];
+/// Pendar 2D yang ditempel ke titik dunia (lampu, kristal, api).
+#[derive(Clone, Copy)]
+pub struct Glow {
+    pub pos: Vec3,
+    pub col: Color,
+    pub size: f32,
+    pub range: f32,
+    pub power: f32,
+}
 
-pub fn shard_colors(i: usize) -> (Color, Color) {
-    match i {
-        0 => (Color::new(0.15, 0.55, 0.95, 1.0), Color::new(0.75, 1.0, 1.15, 1.0)),
-        1 => (Color::new(0.75, 0.18, 0.55, 1.0), Color::new(1.15, 0.72, 1.0, 1.0)),
-        2 => (Color::new(0.95, 0.50, 0.15, 1.0), Color::new(1.15, 0.95, 0.62, 1.0)),
-        _ => (Color::new(0.35, 0.55, 0.95, 1.0), Color::new(0.95, 1.0, 1.2, 1.0)),
+/// Hitung pencahayaan dunia untuk waktu `time` (0..1, 0 = fajar, 0.25 = siang, 0.5 = senja, 0.75 = malam).
+pub fn lighting(w: &World, time: f32, dawn: f32, lights: Vec<PtLight>, fog_origin: Vec3) -> Env {
+    let pal = &w.pal;
+    let ang = time * TAU;
+    let sun = vec3(ang.cos() * 0.70, ang.sin(), 0.38).normalize();
+    let day = fx::daylight(time, dawn);
+    let (dir, mut power) = if sun.y > 0.05 {
+        (sun, 0.15 + 0.78 * ((sun.y - 0.05) / 0.30).clamp(0.0, 1.0))
+    } else {
+        (vec3(-sun.x, (-sun.y).max(0.3), -sun.z).normalize(), 0.18)
+    };
+    let mut scol = if sun.y > 0.05 {
+        [pal.sun.r, pal.sun.g, pal.sun.b]
+    } else {
+        [pal.moon.r * 0.75, pal.moon.g * 0.8, pal.moon.b * 0.95]
+    };
+    let mut amb = [0.0; 3];
+    for i in 0..3 {
+        amb[i] = pal.amb_night[i] + (pal.amb_day[i] - pal.amb_night[i]) * day;
+    }
+    if dawn > 0.0 {
+        for i in 0..3 {
+            amb[i] += 0.10 * dawn;
+            scol[i] += (1.0 - scol[i]) * 0.35 * dawn;
+        }
+        power += 0.2 * dawn;
+    }
+    // Warna kabut mengikuti langit dekat horizon.
+    let (_, bot) = fx::sky_colors(pal, time, dawn);
+    let base = Color::new(pal.fog.r, pal.fog.g, pal.fog.b, 1.0);
+    let dark = Color::new(pal.night_top.r * 1.5, pal.night_top.g * 1.5, pal.night_bot.b * 1.5, 1.0);
+    let mut fog = fx::mixc(base, fx::mixc(base, bot, 0.40), day);
+    fog = fx::mixc(fog, dark, (1.0 - day) * 0.85);
+    if dawn > 0.0 {
+        fog = fx::mixc(fog, Color::new(1.0, 0.86, 0.70, 1.0), dawn * 0.6);
+    }
+    let shadow_on = if sun.y > 0.12 { ((sun.y - 0.12) / 0.20).clamp(0.0, 1.0) } else { 0.0 };
+    let mut sd = vec2(-sun.x, -sun.z);
+    if sd.length_squared() < 1e-5 {
+        sd = vec2(0.0, 1.0);
+    }
+    Env {
+        amb,
+        sun_dir: dir,
+        sun_col: scol,
+        sun_power: power,
+        fog: [fog.r, fog.g, fog.b],
+        fog_origin,
+        fog_start: 30.0,
+        fog_end: 76.0,
+        lights,
+        shadow_dir: sd.normalize(),
+        shadow_alpha: 0.30 * shadow_on,
     }
 }
 
-pub struct DrawCtx<'a> {
-    pub scene: &'a Scene,
-    pub progress: &'a Progress,
-    pub solids: &'a [Aabb2],
-    pub view: &'a View,
-    pub gate_anim: &'a [f32; 3],
-    pub taken_age: &'a [f32; 4],
-    pub beacon_t: f32,
-    pub focus_shard: Option<usize>,
-    pub t: f32,
-    pub w: f32,
-    pub h: f32,
-}
-
-fn shard_y(i: usize, t: f32) -> f32 {
-    world::shard_pos(i).y + (t * 1.6 + i as f32 * 1.3).sin() * 0.12
-}
-
-/// Gambar seluruh dunia 3D lalu kembali ke kamera 2D.
-pub fn draw_world(c: &DrawCtx) {
-    set_camera(&c.view.cam);
+pub fn begin_3d(view: &View) {
+    set_camera(&view.cam);
     // Depth buffer tidak ikut dibersihkan macroquad; bersihkan sendiri sebelum 3D.
     crate::gl_raw::clear_depth();
-    for m in &c.scene.meshes {
+}
+
+pub fn end_3d() {
+    set_default_camera();
+}
+
+pub fn draw_meshes(ms: &[Mesh]) {
+    for m in ms {
         draw_mesh(m);
     }
+}
 
-    // Hiasan kristal mengapung di taman.
-    for f in &c.scene.floaters {
-        let y = f.pos.y + (c.t * 0.6 + f.phase).sin() * 0.35;
-        let m = crystal_at(vec3(f.pos.x, y, f.pos.z), f.size, f.size * 2.2, c.t * 0.5 + f.phase, f.low, f.high);
-        draw_mesh(&m);
-    }
-
-    // Percikan kenangan.
-    for i in 0..4 {
-        if c.progress.taken[i] {
+/// Pendar lampu dan kristal, digambar di atas dunia 3D (kamera 2D).
+pub fn draw_glows(view: &View, glows: &[Glow], w: f32, h: f32, t: f32) {
+    for (i, g) in glows.iter().enumerate() {
+        let Some((sx, sy, depth)) = view.project(g.pos, w, h) else { continue };
+        if depth > g.range || depth < 0.3 {
             continue;
         }
-        let p = vec3(world::shard_pos(i).x, shard_y(i, c.t), world::shard_pos(i).z);
-        let (lo, hi) = shard_colors(i);
-        let boost = if c.focus_shard == Some(i) { 1.18 } else { 1.0 };
-        let m = crystal_at(p, 0.21 * boost, 0.78 * boost, c.t * 1.3 + i as f32, lo, hi);
-        draw_mesh(&m);
-    }
-
-    // Gerbang yang belum terbuka penuh.
-    for i in 0..3 {
-        let a = c.gate_anim[i].clamp(0.0, 1.0);
-        if a < 0.995 {
-            let m = gate_mesh(world::GATE_HALF_W, world::GATE_Z[i], a * 4.25, 4.05, GATE_COLORS[i]);
-            draw_mesh(&m);
+        let fade = 1.0 - depth / g.range;
+        let flick = 0.86 + 0.14 * (t * 5.0 + i as f32 * 1.7).sin();
+        let r = (g.size * h / depth) * (0.75 + 0.25 * fade);
+        if sx < -r || sx > w + r || sy < -r || sy > h + r {
+            continue;
         }
+        fx::draw_glow(sx, sy, r.max(4.0), g.col, (g.power * fade * flick).clamp(0.0, 1.0));
     }
-
-    // Menara: kristal inti, dua cincin berputar, dan berkas cahaya.
-    let bt = c.beacon_t.clamp(0.0, 1.0);
-    let pulse = 1.0 + 0.05 * (c.t * 2.2).sin();
-    let bw = (0.92 + 0.5 * bt) * pulse;
-    let bh = (3.5 + 1.8 * bt) * pulse;
-    let cy = 1.05 + bh * 0.38 + 0.25 * bt;
-    let low = Color::new(0.13 + 0.42 * bt, 0.28 + 0.5 * bt, 0.62 + 0.33 * bt, 1.0);
-    let high = Color::new(0.75 + 0.35 * bt, 0.98 + 0.2 * bt, 1.1 + 0.2 * bt, 1.0);
-    let core = crystal_at(vec3(0.0, cy, -88.0), bw, bh, c.t * 0.35, low, high);
-    draw_mesh(&core);
-    let r1 = ring_mesh(vec3(0.0, 3.4 + 0.6 * bt, -88.0), 2.25, 0.05, c.t * 0.55, 0.42 + 0.18 * (c.t * 0.31).sin(), hot(GATE_COLORS[1], 0.85 + 0.4 * bt));
-    draw_mesh(&r1);
-    let r2 = ring_mesh(vec3(0.0, 3.9 + 0.6 * bt, -88.0), 2.95, 0.04, -c.t * 0.4, -0.55, hot(GATE_COLORS[0], 0.75 + 0.5 * bt));
-    draw_mesh(&r2);
-
-    // Berkas cahaya menara (tipis saat padam, terang saat menyala).
-    let mut beam = Builder::new(Vec3::ZERO, &[]);
-    let bc = Color::new(0.6, 0.9, 1.0, 0.05 + 0.26 * bt);
-    let w0 = 0.35 + 1.1 * bt;
-    let y0 = 0.9;
-    for a in 0..2 {
-        let ang = a as f32 * 0.9 + 0.4;
-        let (ox, oz) = (ang.cos() * w0, ang.sin() * w0);
-        beam.quad_emit(vec3(-ox, y0, -88.0 - oz), vec3(ox, y0, -88.0 + oz), vec3(ox * 1.9, 34.0, -88.0 + oz * 1.9), vec3(-ox * 1.9, 34.0, -88.0 - oz * 1.9), bc);
-    }
-    let beam_m = beam.finish();
-    draw_mesh(&beam_m);
-
-    // Berkas cahaya lorong (transparan, digambar terakhir).
-    draw_mesh(&c.scene.shafts);
-
-    set_default_camera();
-    draw_glows(c);
 }
