@@ -80,6 +80,12 @@ jobs:
         run: cargo test --lib
 
       - name: Build release APK
+        env:
+          # Opsional. Isi di Settings -> Secrets and variables -> Actions -> Variables.
+          # Bila kosong, game memakai mode lokal (tanpa akun awan dan tanpa relay).
+          SUPABASE_URL: ${{ vars.SUPABASE_URL || secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY }}
+          LUMEN_RELAY_URL: ${{ vars.LUMEN_RELAY_URL || secrets.LUMEN_RELAY_URL }}
         run: cargo quad-apk build --release
 
       - name: Collect and verify APK
@@ -93,19 +99,20 @@ jobs:
             exit 1
           fi
           mkdir -p dist
-          cp "$apk" dist/LumenJejak.apk
-          ls -lh dist/LumenJejak.apk
+          cp "$apk" dist/LumenBenihFajar.apk
+          ls -lh dist/LumenBenihFajar.apk
 
           build_tools="${ANDROID_SDK_ROOT}/build-tools/35.0.0"
-          "${build_tools}/apksigner" verify --verbose dist/LumenJejak.apk
-          "${build_tools}/zipalign" -c -P 16 -v 4 dist/LumenJejak.apk
+          "${build_tools}/apksigner" verify --verbose dist/LumenBenihFajar.apk
+          "${build_tools}/zipalign" -c -P 16 -v 4 dist/LumenBenihFajar.apk
 
-          badging="$("${build_tools}/aapt2" dump badging dist/LumenJejak.apk)"
+          badging="$("${build_tools}/aapt2" dump badging dist/LumenBenihFajar.apk)"
           grep -q "package: name='id.lumen.jejak'" <<<"$badging"
-          grep -q "application-label:'Lumen: Jejak Terakhir'" <<<"$badging"
+          grep -q "application-label:'Lumen: Benih Fajar'" <<<"$badging"
           grep -q "launchable-activity: name='id.lumen.jejak.MainActivity'" <<<"$badging"
+          "${build_tools}/aapt2" dump permissions dist/LumenBenihFajar.apk | grep -q "android.permission.INTERNET"
 
-          listing="$(unzip -Z1 dist/LumenJejak.apk)"
+          listing="$(unzip -Z1 dist/LumenBenihFajar.apk)"
           grep -q '^lib/arm64-v8a/.*\.so$' <<<"$listing"
           grep -q '^lib/x86_64/.*\.so$' <<<"$listing"
 
@@ -113,7 +120,7 @@ jobs:
           readelf="${NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           for abi in arm64-v8a x86_64; do
             so="${RUNNER_TEMP}/${abi}.so"
-            unzip -p dist/LumenJejak.apk "$(grep "^lib/${abi}/.*\.so$" <<<"$listing" | head -n 1)" > "$so"
+            unzip -p dist/LumenBenihFajar.apk "$(grep "^lib/${abi}/.*\.so$" <<<"$listing" | head -n 1)" > "$so"
             alignments="$("$readelf" -lW "$so" | awk '$1 == "LOAD" { print $NF }')"
             test -n "$alignments"
             if grep -qv '^0x4000$' <<<"$alignments"; then
@@ -126,8 +133,8 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: LumenJejak-APK
-          path: dist/LumenJejak.apk
+          name: LumenBenihFajar-APK
+          path: dist/LumenBenihFajar.apk
           if-no-files-found: error
 
       - name: Publish latest APK release
@@ -135,11 +142,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-latest
-          name: Lumen - Jejak Terakhir (APK terbaru)
+          name: Lumen - Benih Fajar (APK terbaru)
           body: |
             Build otomatis dari commit ${{ github.sha }}.
 
-            Unduh `LumenJejak.apk`, lalu pasang di Android 8.0 (API 26) atau lebih baru.
+            Unduh `LumenBenihFajar.apk`, lalu pasang di Android 8.0 (API 26) atau lebih baru.
             APK mendukung arm64-v8a (HP) dan x86_64 (emulator).
-          files: dist/LumenJejak.apk
+          files: dist/LumenBenihFajar.apk
           make_latest: true
