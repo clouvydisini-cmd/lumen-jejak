@@ -1,0 +1,6 @@
+/target/
+/dist/
+/shots/
+/android_res/**/ic_launcher.png.bak
+*.keystore
+.DS_Store
